@@ -1,0 +1,18 @@
+{
+  "name": "COMSEGSA · Reporte de Error de Lectura",
+  "short_name": "Reporte Lectura",
+  "description": "Reporte de errores de lectura para lectores de campo de COMSEGSA Lecturas",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#001F6E",
+  "theme_color": "#001F6E",
+  "lang": "es-GT",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
