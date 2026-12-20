@@ -79,12 +79,25 @@
   .item .t{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11.5px;font-weight:700;color:#fff;background:var(--azul2)}
   .item .t.n{background:var(--rojo)} .item .t.a{background:#C98A00}
   .item small{color:#6A7490}
-  .mes{display:grid;grid-template-columns:80px 1fr 30px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+  .mes{display:grid;grid-template-columns:92px 1fr 30px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
   .mes .b{background:#E8ECF5;border-radius:6px;height:14px;overflow:hidden}.mes .b i{display:block;height:100%;background:var(--azul2)}
   #instalar{display:none;background:#fff;border:2px solid var(--azul2);border-radius:12px;padding:12px;margin-bottom:14px;align-items:center;gap:10px}
   #instalar img{width:40px;height:40px;border-radius:8px}
   #instalar div{flex:1;font-size:13.5px}
   #instalar button{background:var(--azul);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:800}
+  .calnav{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 10px}
+  .calnav b{font-size:16px;color:var(--azul)}
+  .calnav button{width:40px;height:36px;border:1.5px solid var(--borde);background:#fff;border-radius:10px;font-size:22px;line-height:1;color:var(--azul);font-weight:800}
+  .calnav button:disabled{opacity:.3}
+  .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cdh{text-align:center;font-size:11.5px;font-weight:800;color:#6A7490;padding-bottom:2px}
+  .cd{position:relative;height:46px;border-radius:9px;background:#F2F4F8;font-size:12px;color:#6A7490;padding:4px 6px}
+  .cd b{position:absolute;right:6px;bottom:4px;font-size:16px;color:#fff}
+  .cd.con{background:var(--rojo);color:#fff}
+  .cd.hoy{outline:2.5px solid var(--azul);outline-offset:-2px;color:var(--azul);font-weight:800}
+  .cd.con.hoy{color:#fff}
+  .cd.fut{opacity:.4}
+  .calres{margin-top:10px;font-size:13.5px;color:#3B4560;text-align:center}
   .msg{background:#EEF3FF;border-left:4px solid var(--azul2);padding:10px 12px;border-radius:8px;font-size:13.5px;margin-bottom:14px}
 </style>
 </head>
@@ -487,14 +500,38 @@
         '<div class="r"><span>Lecturas erróneas</span><b>'+(t['Lectura errónea']||0)+'</b></div>' +
         '<div class="a" style="grid-column:1/-1"><span>Errores de anomalía</span><b>'+(t['Error de anomalía']||0)+'</b></div>' +
         '</div></div>' +
+        '<div class="card" id="calCard"></div>' +
         '<div class="card"><h2>Por mes</h2>' + meses.map(m => { const p=m[0].split('-'); return '<div class="mes"><span>'+nombresMes[+p[1]-1]+' '+p[0]+'</span><div class="b"><i style="width:'+(m[1]/mx*100)+'%"></i></div><b>'+m[1]+'</b></div>'; }).join('') + '</div>' +
         '<div class="card"><h2>Mis últimos reportes</h2>' + r.ultimos.map(u => {
           const c = u.tipo==='Lectura negativa'?'n':(u.tipo==='Error de anomalía'?'a':'');
           const cam = u.tipo==='Error de anomalía' ? esc(u.anoIng)+' → <b>'+esc(u.anoCor)+'</b>' : esc(u.lecIng)+' → <b>'+esc(u.lecCor)+'</b>';
           return '<div class="item"><span class="t '+c+'">'+esc(u.tipo)+'</span> <b>'+esc(u.medidor)+'</b><br><small>'+new Date(u.fecha).toLocaleDateString('es-GT')+' · Itinerario '+esc(u.itinerario)+' · '+esc(u.centro)+'</small><br>'+cam+'</div>';
         }).join('') + '</div>';
+      CALD = r.porDia || {}; const h = new Date(); CALM = new Date(h.getFullYear(), h.getMonth(), 1); pintarCalMis();
     }).withFailureHandler(e => { $('resMis').innerHTML = '<div class="card" style="color:var(--rojo)">'+esc((e&&e.message)||'Sin conexión, intenta de nuevo')+'</div>'; })
     .misEstadisticas(cod);
+  }
+  // Calendario de mis reportes
+  let CALD = {}, CALM = new Date();
+  function pintarCalMis(){
+    const el = $('calCard'); if (!el) return;
+    const y = CALM.getFullYear(), m = CALM.getMonth(), nd = new Date(y, m+1, 0).getDate(), off = (new Date(y, m, 1).getDay()+6)%7;
+    const MES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const hoy = new Date(), hoyK = hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+    const min = new Date(hoy.getFullYear(), hoy.getMonth()-2, 1), max = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    let tot = 0, dias = 0, celdas = '';
+    for (let i=0;i<off;i++) celdas += '<div></div>';
+    for (let d=1; d<=nd; d++){
+      const k = y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'), n = CALD[k] || 0, fut = k > hoyK;
+      if (n) { tot += n; dias++; }
+      celdas += '<div class="cd'+(n?' con':'')+(k===hoyK?' hoy':'')+(fut?' fut':'')+'">'+d+(n?'<b>'+n+'</b>':'')+'</div>';
+    }
+    el.innerHTML = '<h2>Mis reportes por día</h2>' +
+      '<div class="calnav"><button type="button" id="calAnt" '+(CALM<=min?'disabled':'')+'>‹</button><b>'+MES[m]+' '+y+'</b><button type="button" id="calSig" '+(CALM>=max?'disabled':'')+'>›</button></div>' +
+      '<div class="calg">'+['L','M','M','J','V','S','D'].map(x=>'<div class="cdh">'+x+'</div>').join('')+celdas+'</div>' +
+      '<div class="calres">'+(tot ? '<b>'+tot+'</b> reporte(s) en <b>'+dias+'</b> día(s) de '+MES[m].toLowerCase() : 'Sin reportes en '+MES[m].toLowerCase()+' 👍')+'</div>';
+    $('calAnt').onclick = () => { CALM = new Date(y, m-1, 1); pintarCalMis(); };
+    $('calSig').onclick = () => { CALM = new Date(y, m+1, 1); pintarCalMis(); };
   }
   $('verMis').onclick = verMis;
   $('codMis').addEventListener('keydown', e => { if (e.key==='Enter') verMis(); });
