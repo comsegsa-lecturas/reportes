@@ -34,6 +34,9 @@
   .tipo input{width:20px;height:20px;margin:0;accent-color:var(--rojo)}
   .tipo.sel{border-color:var(--rojo);background:#FFF1F1;color:var(--rojo)}
   .nombre{font-size:13px;color:var(--verde);margin-top:5px;font-weight:600;min-height:16px}
+  .foto-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .foto-btn.gal{border-color:#6A7490;color:#3B4560;background:#F7F8FA}
+  .otro{margin-top:8px}
   .foto-btn{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--azul2);color:var(--azul2);border-radius:12px;padding:18px;font-weight:700;font-size:16px;cursor:pointer;background:#F5F8FF}
   #preview{display:none;margin-top:10px;position:relative}
   #preview img{width:100%;border-radius:10px;display:block}
@@ -147,11 +150,13 @@
         <div class="fila">
           <div>
             <label>Anomalía que ingresé <span class="req">*</span></label>
-            <input id="anoIng" placeholder="Código o nombre">
+            <select id="anoIngSel"></select>
+            <input id="anoIng" class="mayus otro oculto" placeholder="Escribe la anomalía">
           </div>
           <div>
             <label>Anomalía correcta <span class="req">*</span></label>
-            <input id="anoCor" placeholder="Código o nombre">
+            <select id="anoCorSel"></select>
+            <input id="anoCor" class="mayus otro oculto" placeholder="Escribe la anomalía">
           </div>
         </div>
       </div>
@@ -165,10 +170,14 @@
 
     <div class="card">
       <h2><span>5</span> Evidencia</h2>
-      <label class="foto-btn" for="foto">📷 Tomar foto del medidor</label>
+      <div class="foto-dos">
+        <label class="foto-btn" for="foto">📷 Tomar foto</label>
+        <label class="foto-btn gal" for="fotoGal">🖼️ Elegir de galería</label>
+      </div>
       <input type="file" id="foto" accept="image/*" capture="environment" class="oculto">
+      <input type="file" id="fotoGal" accept="image/jpeg,image/png,image/webp,image/*" class="oculto">
       <div id="preview"><img id="imgPrev" alt=""><button type="button" id="quitarFoto">Quitar</button></div>
-      <div class="hint">Que se vean claros el número de medidor y la lectura.</div>
+      <div class="hint" id="fotoInfo">Que se vean claros el número de medidor y la lectura. La foto se reduce sola antes de enviarse.</div>
 
       <label>Comentario corto</label>
       <textarea id="comentario" rows="3" maxlength="300" placeholder="¿Qué pasó? Ej. confundí el medidor con el de la casa vecina"></textarea>
@@ -316,21 +325,50 @@
   ['lecIng','lecCor'].forEach(i => $(i).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,''); dif(); }));
   $('comentario').addEventListener('input', e => $('cc').textContent = e.target.value.length);
 
-  // ---------- Foto: reducir antes de enviar ----------
-  $('foto').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
+  // ---------- Listas de anomalías (con opción "Otra") ----------
+  const ANOM_ING = ['AN001','AN019','AN020','AN025','AN026','AN052','AN068','AN070','AN125','AN140','AN152','AN168','AN444','AN777','AN888'];
+  const ANOM_COR = ['SIN AN','AN057','AN025','AN026','AN052','AN068','AN125','AN140','AN152'];
+  function llenarAnom(selId, inpId, lista){
+    const s = $(selId);
+    s.innerHTML = '<option value="">Selecciona…</option>' + lista.map(a => '<option>'+a+'</option>').join('') + '<option value="__OTRA__">Otra (escribir)</option>';
+    s.addEventListener('change', () => {
+      const otra = s.value === '__OTRA__';
+      $(inpId).classList.toggle('oculto', !otra);
+      $(inpId).value = otra ? '' : s.value;
+      if (otra) $(inpId).focus();
+    });
+  }
+  llenarAnom('anoIngSel', 'anoIng', ANOM_ING);
+  llenarAnom('anoCorSel', 'anoCor', ANOM_COR);
+  ['anoIng','anoCor'].forEach(i => $(i).addEventListener('input', e => e.target.value = e.target.value.toUpperCase()));
+
+  // ---------- Foto: cámara o galería, siempre reducida antes de enviar ----------
+  const FOTO_MAX_KB = 350;
+  function procesarFoto(f){
+    if (!f) return;
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)) { toast('⚠ El archivo no es una imagen'); return; }
     const img = new Image(), url = URL.createObjectURL(f);
     img.onload = () => {
-      const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      fotoData = c.toDataURL('image/jpeg', 0.72);
+      let max = 1280, q = 0.72, data = '';
+      for (let i = 0; i < 6; i++) {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        data = c.toDataURL('image/jpeg', q);
+        if (data.length * 0.75 / 1024 <= FOTO_MAX_KB) break;
+        q = Math.max(0.5, q - 0.08); max = Math.round(max * 0.85);
+      }
+      fotoData = data;
       $('imgPrev').src = fotoData; $('preview').style.display='block';
+      $('fotoInfo').textContent = '✓ Foto lista: ' + Math.round(f.size/1024) + ' KB originales → ' + Math.round(fotoData.length*0.75/1024) + ' KB al enviar.';
       URL.revokeObjectURL(url);
     };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('⚠ No se pudo abrir esa imagen. Prueba con otra foto (JPG o PNG).', 5000); };
     img.src = url;
-  });
-  $('quitarFoto').addEventListener('click', () => { fotoData=''; $('foto').value=''; $('preview').style.display='none'; });
+  }
+  $('foto').addEventListener('change', e => procesarFoto(e.target.files[0]));
+  $('fotoGal').addEventListener('change', e => procesarFoto(e.target.files[0]));
+  $('quitarFoto').addEventListener('click', () => { fotoData=''; $('foto').value=''; $('fotoGal').value=''; $('preview').style.display='none'; $('fotoInfo').textContent='Que se vean claros el número de medidor y la lectura. La foto se reduce sola antes de enviarse.'; });
 
   // ---------- Enviar ----------
   function recoger(){
@@ -350,7 +388,10 @@
     if (!d.itinerario) return 'Escribe el número de itinerario';
     if (!d.medidor) return 'Escribe el número de medidor';
     if (!d.tipo) return 'Selecciona el tipo de error';
-    if (d.tipo === 'Error de anomalía'){ if(!d.anomaliaIngresada || !d.anomaliaCorrecta) return 'Indica la anomalía que ingresaste y la correcta'; }
+    if (d.tipo === 'Error de anomalía'){
+      if(!d.anomaliaIngresada) return $('anoIngSel').value==='__OTRA__' ? 'Escribe la anomalía que ingresaste' : 'Selecciona la anomalía que ingresaste';
+      if(!d.anomaliaCorrecta) return $('anoCorSel').value==='__OTRA__' ? 'Escribe la anomalía correcta' : 'Selecciona la anomalía correcta';
+    }
     else if (d.lecturaIngresada==='' || d.lecturaCorrecta==='') return 'Indica la lectura que ingresaste y la correcta';
     return '';
   }
@@ -379,6 +420,7 @@
   $('otro').addEventListener('click', () => {
     ['itinerario','medidor','lecIng','lecCor','anoIng','anoCor','comentario'].forEach(i => $(i).value='');
     document.querySelectorAll('input[name=tipo]').forEach(r => r.checked=false); cambiarTipo();
+    ['anoIngSel','anoCorSel'].forEach(i => $(i).value=''); ['anoIng','anoCor'].forEach(i => $(i).classList.add('oculto'));
     $('quitarFoto').click(); $('cc').textContent='0'; $('difLectura').textContent='';
     $('ok').style.display='none'; window.scrollTo(0,0);
   });
